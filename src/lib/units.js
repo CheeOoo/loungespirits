@@ -37,7 +37,7 @@ export const UNIT_TYPES = [
   {
     value: 'barspoons',
     label: ' Barspoons',
-    abbrev: 'barspoons',
+    abbrev: ' barspoons',
     hasAmount: true,
     showsFillLevel: true,
   },
@@ -54,4 +54,9 @@ const BY_VALUE = Object.fromEntries(UNIT_TYPES.map((u) => [u.value, u]))
 
 export function getUnitType(value) {
   return BY_VALUE[value] || BY_VALUE.ml
+}
+
+export function formatAmount(ing, defaultUnit) {
+  const unitType = getUnitType(ing.unit || defaultUnit)
+  return unitType.hasAmount ? `${ing.amount}${unitType.abbrev}` : unitType.abbrev
 }

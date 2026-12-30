@@ -3,7 +3,7 @@ import { computed } from 'vue'
 import { Star, Shuffle } from 'lucide-vue-next'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent } from '@/components/ui/card'
-import { getUnitType } from '@/lib/units'
+import { formatAmount } from '@/lib/units'
 
 const props = defineProps({
   drink: { type: Object, required: true },
@@ -17,11 +17,6 @@ const emit = defineEmits(['open', 'toggleFavorite'])
 function onStarClick(e) {
   e.stopPropagation()
   emit('toggleFavorite', props.drink.id)
-}
-
-function formatAmount(ing) {
-  const unitType = getUnitType(props.ingUnit(ing.id))
-  return unitType.hasAmount ? `${ing.amount}${unitType.abbrev}` : unitType.abbrev
 }
 
 function statusFor(ing) {
@@ -97,7 +92,7 @@ const makeableWithSubstitute = computed(
                 'text-muted-foreground': statusFor(ing) === 'have',
               }"
             >
-              {{ formatAmount(ing) }} {{ ingName(ing.id) }}
+              {{ formatAmount(ing, ingUnit(ing.id)) }} {{ ingName(ing.id) }}
               <span v-if="statusFor(ing) === 'substitute'" class="text-[10px] opacity-80">
                 (using {{ ingName(drink.statusById[ing.id].substituteId) }})
               </span>

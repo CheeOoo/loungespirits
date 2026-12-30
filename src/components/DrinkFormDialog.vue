@@ -8,7 +8,7 @@ import { Badge } from '@/components/ui/badge'
 import { Select, SelectTrigger, SelectContent, SelectItem, SelectValue } from '@/components/ui/select'
 import IngredientCombobox from '@/components/IngredientCombobox.vue'
 import { useDrinks } from '@/composables/useDrinks'
-import { getUnitType } from '@/lib/units'
+import { getUnitType, UNIT_TYPES } from '@/lib/units'
 
 const props = defineProps({
   // pass an existing drink to edit it; omit/null to add a new one
@@ -60,7 +60,7 @@ watch(
         tags: [...(d.tags || [])],
         garnishId: d.garnishId || '',
         ingredientRows: d.ingredients?.length
-          ? d.ingredients.map((i) => ({ ingredientId: i.id, amount: i.amount }))
+          ? d.ingredients.map((i) => ({ ingredientId: i.id, amount: i.amount, unit: i.unit || '' }))
           : [{ ingredientId: '', amount: '' }],
         instructions: d.instructions?.length ? [...d.instructions] : [''],
       }
@@ -86,8 +86,12 @@ function addNewTag() {
   newTagInput.value = ''
 }
 
+function rowUnit(row) {
+  return row.unit || ingUnit(row.ingredientId)
+}
+
 function rowUnitType(row) {
-  return row.ingredientId ? getUnitType(ingUnit(row.ingredientId)) : null
+  return row.ingredientId ? getUnitType(rowUnit(row)) : null
 }
 
 function addIngredientRow() {
@@ -163,7 +167,14 @@ async function handleSave() {
     garnishId: form.value.garnishId || null,
     ingredients: form.value.ingredientRows
       .filter((r) => r.ingredientId)
-      .map((r) => ({ id: r.ingredientId, amount: String(r.amount ?? '').trim() })),
+      .map((r) => {
+        const item = {
+          id: r.ingredientId,
+          amount: rowUnitType(r).hasAmount ? String(r.amount ?? '').trim() : '',
+        }
+        if (rowUnit(r) !== ingUnit(r.ingredientId)) item.unit = r.unit
+        return item
+      }),
     instructions: form.value.instructions.map((s) => s.trim()).filter(Boolean),
   }
 
@@ -298,22 +309,28 @@ async function handleDelete() {
           <label class="text-sm font-medium mb-1 block">Ingredients</label>
           <div class="space-y-2">
             <div v-for="(row, i) in form.ingredientRows" :key="i" class="flex gap-2 items-start">
-              <div class="flex-1">
-                <IngredientCombobox v-model="row.ingredientId" :ingredients="ingredients" />
+              <div class="flex-1 min-w-0">
+                <IngredientCombobox v-model="row.ingredientId" :ingredients="ingredients"
+                  @update:model-value="row.unit = ''" />
               </div>
-              <div v-if="row.ingredientId && !rowUnitType(row).hasAmount" class="w-28 shrink-0 flex items-center">
-                <Badge variant="outline" class="text-xs">top up</Badge>
+
+              <div class="w-20 shrink-0">
+                <Input v-if="!row.ingredientId || rowUnitType(row).hasAmount" v-model="row.amount" type="number" min="0"
+                  step="any" placeholder="Amount" />
               </div>
-              <div v-else class="w-28 shrink-0 relative">
-                <Input v-model="row.amount" type="number" min="0" step="any" placeholder="Amount" class="pr-10" />
-                <span v-if="row.ingredientId"
-                  class="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs text-muted-foreground pointer-events-none">
-                  {{ rowUnitType(row).abbrev }}
-                </span>
+
+              <div class="w-32 shrink-0">
+                <Select v-if="row.ingredientId" :model-value="rowUnit(row)" @update:model-value="row.unit = $event">
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem v-for="u in UNIT_TYPES" :key="u.value" :value="u.value">
+                      {{ u.value === 'top' ? 'top up' : u.value }}
+                    </SelectItem>
+                  </SelectContent>
+                </Select>
               </div>
-              <Button type="button" variant="ghost" size="icon" class="shrink-0" @click="removeIngredientRow(i)">
-                <Trash2 class="size-4" />
-              </Button>
             </div>
           </div>
           <Button type="button" variant="outline" size="sm" class="mt-2 gap-1" @click="addIngredientRow">
