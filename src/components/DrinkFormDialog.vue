@@ -125,10 +125,15 @@ function validate() {
   } else {
     for (const row of rowsWithIngredient) {
       const unitType = rowUnitType(row)
-      if (unitType.hasAmount && !row.amount.trim()) {
-        errs.push(`Enter an amount for ${ingredients.find((i) => i.id === row.ingredientId)?.name || 'an ingredient'}.`)
-      } else if (unitType.hasAmount && isNaN(Number(row.amount))) {
-        errs.push(`Amount for ${ingredients.find((i) => i.id === row.ingredientId)?.name || 'an ingredient'} must be a number.`)
+      if (!unitType.hasAmount) continue
+
+      const amount = String(row.amount ?? '').trim()
+      const name = ingredients.value.find((i) => i.id === row.ingredientId)?.name || 'an ingredient'
+
+      if (!amount) {
+        errs.push(`Enter an amount for ${name}.`)
+      } else if (isNaN(Number(amount))) {
+        errs.push(`Amount for ${name} must be a number.`)
       }
     }
   }
@@ -158,7 +163,7 @@ async function handleSave() {
     garnishId: form.value.garnishId || null,
     ingredients: form.value.ingredientRows
       .filter((r) => r.ingredientId)
-      .map((r) => ({ id: r.ingredientId, amount: r.amount.trim() })),
+      .map((r) => ({ id: r.ingredientId, amount: String(r.amount ?? '').trim() })),
     instructions: form.value.instructions.map((s) => s.trim()).filter(Boolean),
   }
 
@@ -251,44 +256,27 @@ async function handleDelete() {
         <!-- Description -->
         <div>
           <label class="text-sm font-medium mb-1 block">Description</label>
-          <textarea
-            v-model="form.description"
-            rows="3"
-            placeholder="A short description of the drink..."
-            class="border-input flex w-full rounded-md border bg-transparent px-3 py-2 text-sm shadow-xs outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
-          />
+          <textarea v-model="form.description" rows="3" placeholder="A short description of the drink..."
+            class="border-input flex w-full rounded-md border bg-transparent px-3 py-2 text-sm shadow-xs outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50" />
         </div>
 
         <!-- Tags -->
         <div>
           <label class="text-sm font-medium mb-1 block">Tags</label>
           <div v-if="allTags.length" class="flex flex-wrap gap-1.5 mb-2">
-            <Badge
-              v-for="tag in allTags"
-              :key="tag"
-              :variant="form.tags.includes(tag) ? 'default' : 'outline'"
-              class="cursor-pointer select-none"
-              @click="toggleTag(tag)"
-            >
+            <Badge v-for="tag in allTags" :key="tag" :variant="form.tags.includes(tag) ? 'default' : 'outline'"
+              class="cursor-pointer select-none" @click="toggleTag(tag)">
               {{ tag }}
             </Badge>
           </div>
           <div class="flex gap-2">
-            <Input
-              v-model="newTagInput"
-              placeholder="Add a new tag..."
-              @keydown.enter.prevent="addNewTag"
-              class="flex-1"
-            />
+            <Input v-model="newTagInput" placeholder="Add a new tag..." @keydown.enter.prevent="addNewTag"
+              class="flex-1" />
             <Button type="button" variant="outline" @click="addNewTag">Add</Button>
           </div>
           <div v-if="form.tags.filter((t) => !allTags.includes(t)).length" class="flex flex-wrap gap-1.5 mt-2">
-            <Badge
-              v-for="tag in form.tags.filter((t) => !allTags.includes(t))"
-              :key="tag"
-              class="gap-1 cursor-pointer"
-              @click="toggleTag(tag)"
-            >
+            <Badge v-for="tag in form.tags.filter((t) => !allTags.includes(t))" :key="tag" class="gap-1 cursor-pointer"
+              @click="toggleTag(tag)">
               {{ tag }}
               <X class="size-3" />
             </Badge>
@@ -298,12 +286,8 @@ async function handleDelete() {
         <!-- Garnish -->
         <div>
           <label class="text-sm font-medium mb-1 block">Garnish</label>
-          <IngredientCombobox
-            v-model="form.garnishId"
-            :ingredients="ingredientsByCategory.garnish || []"
-            clearable
-            placeholder="No garnish"
-          />
+          <IngredientCombobox v-model="form.garnishId" :ingredients="ingredientsByCategory.garnish || []" clearable
+            placeholder="No garnish" />
           <p v-if="!(ingredientsByCategory.garnish || []).length" class="text-xs text-muted-foreground mt-1.5">
             No garnish-category ingredients yet — add one on the Ingredients page first.
           </p>
@@ -313,11 +297,7 @@ async function handleDelete() {
         <div>
           <label class="text-sm font-medium mb-1 block">Ingredients</label>
           <div class="space-y-2">
-            <div
-              v-for="(row, i) in form.ingredientRows"
-              :key="i"
-              class="flex gap-2 items-start"
-            >
+            <div v-for="(row, i) in form.ingredientRows" :key="i" class="flex gap-2 items-start">
               <div class="flex-1">
                 <IngredientCombobox v-model="row.ingredientId" :ingredients="ingredients" />
               </div>
@@ -325,28 +305,13 @@ async function handleDelete() {
                 <Badge variant="outline" class="text-xs">top up</Badge>
               </div>
               <div v-else class="w-28 shrink-0 relative">
-                <Input
-                  v-model="row.amount"
-                  type="number"
-                  min="0"
-                  step="any"
-                  placeholder="Amount"
-                  class="pr-10"
-                />
-                <span
-                  v-if="row.ingredientId"
-                  class="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs text-muted-foreground pointer-events-none"
-                >
+                <Input v-model="row.amount" type="number" min="0" step="any" placeholder="Amount" class="pr-10" />
+                <span v-if="row.ingredientId"
+                  class="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs text-muted-foreground pointer-events-none">
                   {{ rowUnitType(row).abbrev }}
                 </span>
               </div>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                class="shrink-0"
-                @click="removeIngredientRow(i)"
-              >
+              <Button type="button" variant="ghost" size="icon" class="shrink-0" @click="removeIngredientRow(i)">
                 <Trash2 class="size-4" />
               </Button>
             </div>
@@ -360,20 +325,10 @@ async function handleDelete() {
         <div>
           <label class="text-sm font-medium mb-1 block">Instructions</label>
           <div class="space-y-2">
-            <div
-              v-for="(step, i) in form.instructions"
-              :key="i"
-              class="flex gap-2 items-center"
-            >
+            <div v-for="(step, i) in form.instructions" :key="i" class="flex gap-2 items-center">
               <span class="text-xs text-muted-foreground w-4 shrink-0">{{ i + 1 }}.</span>
               <Input v-model="form.instructions[i]" placeholder="Describe this step..." class="flex-1" />
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                class="shrink-0"
-                @click="removeInstructionLine(i)"
-              >
+              <Button type="button" variant="ghost" size="icon" class="shrink-0" @click="removeInstructionLine(i)">
                 <Trash2 class="size-4" />
               </Button>
             </div>
@@ -389,13 +344,8 @@ async function handleDelete() {
       </div>
 
       <div class="flex items-center justify-between gap-2 pt-2">
-        <Button
-          v-if="isEditing"
-          variant="ghost"
-          class="text-destructive hover:text-destructive gap-1.5"
-          :disabled="saving"
-          @click="handleDelete"
-        >
+        <Button v-if="isEditing" variant="ghost" class="text-destructive hover:text-destructive gap-1.5"
+          :disabled="saving" @click="handleDelete">
           <Trash2 class="size-3.5" /> Delete drink
         </Button>
         <div v-else></div>
